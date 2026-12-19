@@ -20,6 +20,8 @@ use crate::crawler::{PageReport, PageReportOk};
 struct Args {
     #[arg(short, long, default_value_t = false)]
     pub recursive: bool,
+    #[arg(short, long, default_value_t = false)]
+    pub verbose: bool,
     #[arg(short, long, default_value_t = 5, requires = "recursive")]
     pub level: usize,
     #[arg(short, long, default_value = "./data/")]
@@ -27,35 +29,50 @@ struct Args {
     pub url: String,
 }
 
-fn print_ok_report(url: &String, ok_report: &PageReportOk) {
-    let mut n_success = 0;
+fn print_ok_report(url: &String, ok_report: &PageReportOk, verbose: bool) {
+    let mut successful = Vec::new();
     let mut failures = Vec::new();
     for ir in &ok_report.images {
         match ir {
-            Ok(..) => n_success += 1,
+            Ok(saved_image) => successful.push(saved_image),
             Err(error) => failures.push(error),
         }
     }
     if failures.is_empty() {
         println!(
-            "{}: processed successfully, saved {} image(s) to {:?}",
+            "\x1b[34m{}\x1b[0m\x1b[32m: processed successfully, saved \x1b[0m\x1b[35m{}\x1b[0m\x1b[32m image(s) to \x1b[0m\x1b[34m{:?}\x1b[0m",
             url,
             ok_report.images.len(),
             ok_report.saved_path,
         );
-        return;
+    } else {
+        println!(
+            "\x1b[34m{}\x1b[0m\x1b[33m: processed partially, saved \x1b[0m\x1b[35m{}\x1b[0m\x1b[33m image(s) to \x1b[0m\x1b[34m{:?}\x1b[0m\x1b[33m, failed to save \x1b[0m\x1b[35m{}\x1b[0m\x1b[33m image(s)\x1b[0m",
+            url,
+            successful.len(),
+            ok_report.saved_path,
+            failures.len()
+        );
     }
-    println!("{}: processed partially, saved {} image(s) to {:?}, failed to save {} image(s)", url, n_success, ok_report.saved_path, failures.len());
+    if verbose {
+        for si in successful {
+            println!(
+                "\tSaved \x1b[34m{}\x1b[0m to \x1b[34m{}\x1b[0m",
+                si.absolute_url,
+                si.local_path.to_string_lossy()
+            );
+        }
+    }
     for err in failures {
-        println!("\t{}", err);
+        println!("\t\x1b[31m{}\x1b[0m", err);
     }
 }
 
-fn print_report(report: &PageReport) {
+fn print_report(report: &PageReport, verbose: bool) {
     match &report.result {
         Ok(ok_report) => {
-            print_ok_report(&report.url, ok_report);
-        },
+            print_ok_report(&report.url, ok_report, verbose);
+        }
         Err(err) => {
             println!("{}: failed, {}", report.url, err);
         }
@@ -70,7 +87,7 @@ fn main() -> anyhow::Result<()> {
         Url::parse(&args.url).with_context(|| format!("failed to parse url '{}'", args.url))?;
     let max_level = if args.recursive { args.level } else { 0 };
     for report in crawl_recursively(&url, max_level, &args.path) {
-        print_report(&report);
+        print_report(&report, args.verbose);
     }
     Ok(())
 }

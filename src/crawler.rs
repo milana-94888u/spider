@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use url::Url;
 
-use crate::saving_images::{get_image_result, SavedImage, SaveImageError};
+use crate::saving_images::{get_image_result, SaveImageError, SavedImage};
 use crate::url_filename::{normalize_url, url_to_safe_name};
 
 pub struct PageReport {
